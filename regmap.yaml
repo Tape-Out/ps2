@@ -32,3 +32,23 @@ regs:
       - { name: txdone, bits: "2:2", sw: rw, onwrite: woclr, hw: r, hwset: true, stickybit: true, reset: 0, feature: tx }
       - { name: txerr,  bits: "3:3", sw: rw, onwrite: woclr, hw: r, hwset: true, stickybit: true, reset: 0, feature: tx }
       - { name: busy,   bits: "4:4", sw: r, hw: w, volatile: true }
+  - name: irq_set
+    offset: 0x14
+    desc: software interrupt injection (write 1 to set)
+    fields: [ { name: sw, bits: "0:0", sw: w, hw: r, reset: 0 } ]
+  - name: irq_clr
+    offset: 0x18
+    desc: software interrupt clear (write 1 to clear)
+    fields: [ { name: sw, bits: "0:0", sw: w, hw: r, reset: 0 } ]
+  - name: arch_id
+    offset: 0xF4
+    desc: architecture identifier
+    fields: [ { name: val, width: 32, sw: r, hw: w, reset: 0 } ]
+  - name: cap
+    offset: 0xF8
+    desc: hardware capability mask
+    fields: [ { name: val, width: 32, sw: r, hw: w, reset: 0 } ]
+  - name: version
+    offset: 0xFC
+    desc: IP revision identifier
+    fields: [ { name: val, width: 32, sw: r, hw: w, reset: 0 } ]

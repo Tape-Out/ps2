@@ -33,7 +33,7 @@ typedef enum { Idle, Inhibit, Rts, Bits, Ack, Release } TxSt deriving (Bits, Eq)
 
 module mkPs2#(Ps2Cfg cfg)(Ps2Ifc#(aw, dw))
     provisos (Mul#(TDiv#(dw, 8), 8, dw), Add#(_a, 8, aw), Add#(_b, 1, dw),
-              Add#(_c, 8, dw), Add#(_d, 16, dw));
+              Add#(_c, 8, dw), Add#(_d, 16, dw), Add#(_e, 32, dw));
 
   Ps2RegsIfc#(aw, dw) r <- mkPs2Regs(Ps2RegsCfg { tx: cfg.tx });
 
@@ -72,6 +72,21 @@ module mkPs2#(Ps2Cfg cfg)(Ps2Ifc#(aw, dw))
     cPull <- mkReg(0);
     dPull <- mkReg(0);
   end
+
+  Reg#(Bool)  swIrq   <- mkReg(False);
+  Wire#(Bool) irqSetW <- mkDWire(False);
+  Wire#(Bool) irqClrW <- mkDWire(False);
+
+  rule track_sw_irq;
+    if (irqClrW) swIrq <= False;
+    else if (irqSetW) swIrq <= True;
+  endrule
+
+  rule drive_id;
+    r.arch_id_in(32'h0600_000C);
+    r.cap_in({ 31'h0, pack(cfg.tx) });
+    r.version_in(32'h0001_0000);
+  endrule
 
   rule mark;
     if (r.txd_wr) pend[1] <= tagged Valid r.txd_wr_val;
@@ -191,14 +206,24 @@ module mkPs2#(Ps2Cfg cfg)(Ps2Ifc#(aw, dw))
     r.status_busy_in(st != Idle ? 1 : 0);
   endrule
 
-  interface regs = r.regs;
+  interface RegIf regs;
+    method ActionValue#(RegRsp#(dw)) access(RegReq#(aw, dw) req);
+      if (req.write && req.wstrb[0] == 1) begin
+        Bit#(8) a = truncate(req.addr);
+        if (a == 8'h14 && req.wdata[0] == 1) irqSetW <= True;
+        if (a == 8'h18 && req.wdata[0] == 1) irqClrW <= True;
+      end
+      let rsp <- r.regs.access(req);
+      return rsp;
+    endmethod
+  endinterface
   interface Ps2Pins pins;
     method Bit#(1) clk_pull = cPull;
     method Bit#(1) data_pull = dPull;
     method Action clk_in(Bit#(1) v); clkIn._write(v); endmethod
     method Action data_in(Bit#(1) v); dataIn._write(v); endmethod
   endinterface
-  method Bool irq = (r.status_rxv == 1 || r.status_rxerr == 1 ||
+  method Bool irq = (swIrq || r.status_rxv == 1 || r.status_rxerr == 1 ||
                      r.status_txdone == 1 || r.status_txerr == 1) && r.ctrl_ien == 1;
 endmodule
 

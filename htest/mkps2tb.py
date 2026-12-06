@@ -261,6 +261,19 @@ module mkPs2@L@Tb(Empty);
       if (rdR[0] != 0) begin $display("FAIL a frame with even parity sets rxv"); wrong = True; end
       if (wrong) bad <= True;
     endaction
+
+    rd(8'hF4);
+    action if (rdR != 32'h0600_000C) begin $display("FAIL arch_id=%08h, want 0600000C", rdR); bad <= True; end endaction
+    rd(8'hF8);
+    action if (rdR != @TXB@) begin $display("FAIL cap=%08h, want @TXB@", rdR); bad <= True; end endaction
+    rd(8'hFC);
+    action if (rdR != 32'h0001_0000) begin $display("FAIL version=%08h, want 00010000", rdR); bad <= True; end endaction
+    wr(8'h@STATUS@, 32'h0F);
+    wr(8'h@CTRL@, 3);
+    wr(8'h14, 1);
+    action if (!d.irq) begin $display("FAIL irq_set did not assert irq"); bad <= True; end endaction
+    wr(8'h18, 1);
+    action if (d.irq) begin $display("FAIL irq_clr did not deassert irq"); bad <= True; end endaction
   endseq;
 
   FSM fsm <- mkFSM(test);
@@ -292,6 +305,7 @@ endpackage
 txt = (TEMPLATE.replace("@L@", label)
        .replace("@TXON@", str(tx_on))
        .replace("@TX@", "True" if tx_on else "False")
+       .replace("@TXB@", "1" if tx_on else "0")
        .replace("@TXPART@", tx_part)
        .replace("@VERDICT@", verdict)
        .replace("@CTRL@", f"{CTRL:02X}").replace("@TICK@", f"{TICK:02X}")
