@@ -1,46 +1,64 @@
-# ps2
+<div align="center">
 
-PS/2 host.
+<h1>ps2</h1>
 
-![maturity](https://img.shields.io/badge/maturity-simulated-yellow) ![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0%20OR%20MulanPSL--2.0-blue)
+<a href="https://github.com/Tape-Out/xrspec"><img alt="spec" src="https://img.shields.io/badge/spec-v0.3-2E3440?style=flat-square"></a>
+<img alt="lang" src="https://img.shields.io/badge/lang-BSV-4C6A92?style=flat-square">
+<img alt="bus" src="https://img.shields.io/badge/bus-flat-5E81AC?style=flat-square">
+<a href="LICENSE-MIT"><img alt="MIT" src="https://img.shields.io/badge/MIT-5E81AC?style=flat-square"></a>
+<a href="LICENSE-APACHE"><img alt="Apache-2.0" src="https://img.shields.io/badge/Apache--2.0-6D8CB5?style=flat-square"></a>
+<a href="LICENSE-MULAN"><img alt="MulanPSL-2.0" src="https://img.shields.io/badge/MulanPSL--2.0-8FC6D6?style=flat-square"></a>
 
-Part of the [Tape-Out](https://github.com/Tape-Out) IP library: Bluespec IP over the
-bus-neutral contracts in [`hwcore`](https://github.com/Tape-Out/hwcore), assembled by
-[`xirang`](https://github.com/Tape-Out/xirang). Maturity runs `planned` -> `simulated` ->
-`fpga-proven` -> `asic-ready` -> `silicon-proven`.
+<sub>PS/2 host with RX/TX, software IRQ injection and ID registers.</sub>
 
-## Status
+</div>
 
-Simulated. The host receives scan codes from a keyboard or mouse and, with `tx` on, sends it commands. The protocol follows Adam Chapweske's *The PS/2 Mouse/Keyboard Protocol*. A frame is a start bit, eight data bits least significant first, odd parity and a stop bit, and the device drives the clock in both directions. The host reads on the falling edge. To send, it inhibits the clock for at least 100 microseconds, pulls data low as request-to-send, releases the clock, changes data on each falling edge and checks for the device's acknowledge on the eleventh clock. A send ends in `txerr` if the device does not start clocking within 15 ms, does not finish within 2 ms, or does not acknowledge. A received frame that stops halfway is dropped after 2 ms without a clock.
+<hr>
 
-The IP is one rule in Bluespec SystemVerilog: two synchronisers, edge detection, an 11-bit shifter and the send state machine.
+<h3>Configuration</h3>
 
-The testbench drives a keyboard model that clocks at 12.5 kHz. It checks that a scan code is received and raises the interrupt only with `ien`, that a frame cut off halfway is dropped even though `tick` was lowered while its counter was running, and that a frame with even parity sets `rxerr`. With `tx` on it also checks that a command goes out after at least 100 microseconds of clock inhibit with odd parity and a stop bit, that the device reply is received, that a send without acknowledge sets `txerr`, and that a device that never clocks sets `txerr` and leaves both lines released.
+<div align="center">
+<table>
+<tr><th align="center" valign="middle"><small>Knob</small></th><th align="center" valign="middle"><small>Default</small></th><th align="center" valign="middle"><small>Type / Domain</small></th><th align="center" valign="middle"><small>Description</small></th></tr>
+<tr><td align="center" valign="middle"><small><code>tx</code></small></td><td align="center" valign="middle"><small><code>True</code></small></td><td align="center" valign="middle"><small><code>bool</code></small></td><td align="center" valign="middle"><small>Feature toggle tx</small></td></tr>
+</table>
+</div>
 
-| `tx` | off | on |
-| :--: | --: | --: |
-| Area, um2 | 1108 | 1765 |
+<details>
+<summary><sub>Register Map</sub></summary>
 
-## Registers
+<br />
 
-| Offset | Register | Fields |
-| :--: | :-- | :-- |
-| 0x00 | `ctrl` | `en`, `ien` |
-| 0x04 | `tick` | clock cycles per microsecond, minus one (99 at reset, for 100 MHz) |
-| 0x08 | `rxd` | last byte received |
-| 0x0C | `txd` | write a byte to send it (with `tx`) |
-| 0x10 | `status` | `rxv`, `rxerr`, `txdone`, `txerr` (write 1 to clear; the last two with `tx`), `busy` |
+<div align="center">
+<table>
+<tr><th align="center" valign="middle"><small>Offset</small></th><th align="center" valign="middle"><small>Register</small></th><th align="center" valign="middle"><small>Description</small></th></tr>
+<tr><td align="center" valign="middle"><small><code>0x000</code></small></td><td align="center" valign="middle"><small><code>ctrl</code></small></td><td align="center" valign="middle"><small>enable and interrupt enable</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x004</code></small></td><td align="center" valign="middle"><small><code>tick</code></small></td><td align="center" valign="middle"><small>clock cycles per microsecond, minus one</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x008</code></small></td><td align="center" valign="middle"><small><code>rxd</code></small></td><td align="center" valign="middle"><small>last byte received from the device</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x00C</code></small></td><td align="center" valign="middle"><small><code>txd</code></small></td><td align="center" valign="middle"><small>write a byte to send it to the device</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x010</code></small></td><td align="center" valign="middle"><small><code>status</code></small></td><td align="center" valign="middle"><small>receive and transmit events, and whether a send is under way</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x014</code></small></td><td align="center" valign="middle"><small><code>irq_set</code></small></td><td align="center" valign="middle"><small>software interrupt injection (write 1 to set)</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x018</code></small></td><td align="center" valign="middle"><small><code>irq_clr</code></small></td><td align="center" valign="middle"><small>software interrupt clear (write 1 to clear)</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x0F4</code></small></td><td align="center" valign="middle"><small><code>arch_id</code></small></td><td align="center" valign="middle"><small>architecture identifier</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x0F8</code></small></td><td align="center" valign="middle"><small><code>cap</code></small></td><td align="center" valign="middle"><small>hardware capability mask</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x0FC</code></small></td><td align="center" valign="middle"><small><code>version</code></small></td><td align="center" valign="middle"><small>IP revision identifier</small></td></tr>
+</table>
+</div>
 
-`clk_pull` and `data_pull` high mean pull the line low, and `clk_i` and `data_i` are the line levels. Both lines are open drain with pull-ups on the board, and PS/2 is a 5 V interface, so the pads need level shifting. The host inhibits the clock only to send; inhibiting at any other time is not implemented.
+</details>
 
-## License
+<hr>
 
-任选其一：
+<h3>Usage</h3>
 
-- [MIT](LICENSE-MIT)
-- [Apache 2.0](LICENSE-APACHE)
-- [木兰宽松许可证 第2版](LICENSE-MULAN)
+```console
+$ ran lint ps2
+$ ran test ps2
+$ ran export ps2 -f rdl
+```
 
-`SPDX-License-Identifier: MIT OR Apache-2.0 OR MulanPSL-2.0`
+<hr>
 
-除非另行说明，你提交的贡献按上述三者同时授权，不附加其他条件。
+<h3>License</h3>
+
+Licensed under [MIT](LICENSE-MIT), [Apache-2.0](LICENSE-APACHE), or [MulanPSL-2.0](LICENSE-MULAN).
